@@ -734,7 +734,7 @@
       border-color: var(--accent-emerald);
     }
 
-    /* Filter & Sort Controls */
+    /* Filter, Sort & Search Controls */
     .chart-controls {
       display: flex;
       justify-content: space-between;
@@ -786,6 +786,54 @@
       background: var(--accent-primary);
       color: #fff;
       font-weight: 700;
+    }
+
+    /* Search Box inside Chart Controls */
+    .search-box-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .chart-search-input {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      color: #fff;
+      font-family: 'Pretendard', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 500;
+      padding: 6px 28px 6px 12px;
+      width: 210px;
+      transition: all 0.18s;
+    }
+
+    .chart-search-input::placeholder {
+      color: #94a3b8;
+    }
+
+    .chart-search-input:focus {
+      outline: none;
+      background: rgba(255, 255, 255, 0.16);
+      border-color: #fb7185;
+      width: 240px;
+    }
+
+    .search-clear-btn {
+      position: absolute;
+      right: 7px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      padding: 2px 4px;
+    }
+
+    .search-clear-btn:hover {
+      color: #fff;
     }
 
     /* Legend Bar */
@@ -1335,10 +1383,10 @@
       </div>
     </section>
 
-    <!-- ADD NEW SONG BAR (DEFAULT SCORE = 90) -->
+    <!-- ADD NEW SONG BAR (DEFAULT SCORE = 90 + DUPLICATE CHECK) -->
     <section class="add-song-bar">
       <div class="add-song-title">
-        <span>＋ 새로운 곡 추가 (신규 곡 기본 점수 90점 시작 • 유튜브 링크 입력 시 자동 완성)</span>
+        <span>＋ 새로운 곡 추가 (신규 곡 기본 90점 • 중복 곡 자동 검사)</span>
         <span id="autofillStatusBadge" class="autofill-status">
           ✨ 유튜브 영상 링크나 재생목록(list=PL...) 주소를 붙여넣으세요
         </span>
@@ -1406,20 +1454,30 @@
       </form>
     </section>
 
-    <!-- CHART CONTROLS -->
+    <!-- CHART CONTROLS & TITLE SEARCH BAR -->
     <div class="chart-controls">
       <div class="control-group">
         <span class="control-label">SORT BY</span>
-        <button class="tab-btn active" data-sort="settled_rank">🏆 0시 공식 순위순 (정산 총점 기준)</button>
-        <button class="tab-btn" data-sort="plays_weekly">🎧 주간 재생횟수순 (주간 초기화)</button>
-        <button class="tab-btn" data-sort="plays_total">🔥 진입 후 누적 재생횟수순</button>
-        <button class="tab-btn" data-sort="raw_score">⭐ 현재 내 점수순 (최대 500점)</button>
-        <button class="tab-btn" data-sort="yt_views">📺 유튜브 조회수순</button>
-        <button class="tab-btn" data-sort="jump">🚀 순위 급상승순</button>
+        <button class="tab-btn active" data-sort="settled_rank">🏆 0시 공식 순위순</button>
+        <button class="tab-btn" data-sort="plays_weekly">🎧 주간 재생횟수순</button>
+        <button class="tab-btn" data-sort="plays_total">🔥 누적 재생횟수순</button>
+        <button class="tab-btn" data-sort="raw_score">⭐ 내 점수순</button>
+        <button class="tab-btn" data-sort="yt_views">📺 조회수순</button>
+        <button class="tab-btn" data-sort="jump">🚀 급상승순</button>
       </div>
 
       <div class="control-group">
-        <button class="tab-btn" id="filterLikedBtn">♥ 좋아요만 보기: OFF</button>
+        <div class="search-box-wrap">
+          <input
+            type="text"
+            id="chartSearchInput"
+            class="chart-search-input"
+            placeholder="🔍 곡 제목 / 아티스트 검색..."
+            autocomplete="off"
+          />
+          <button type="button" id="clearSearchBtn" class="search-clear-btn" title="검색어 지우기">✕</button>
+        </div>
+        <button class="tab-btn" id="filterLikedBtn">♥ 좋아요만: OFF</button>
       </div>
     </div>
 
@@ -1433,7 +1491,7 @@
         <span class="legend-pill" style="background:#f1f5f9; color:#64748b;">━ STAY (유지)</span>
         <span class="legend-pill" style="background:#fef3c7; color:#b45309;">★ NEW (신규 진입)</span>
       </div>
-      <span>💡 오늘 낮에 올린 점수와 재생횟수는 <strong>내일 0시(자정)</strong>에 총합 계산되어 공식 순위에 반영됩니다! (상단 [⚡ 지금 즉시 0시 정산 실행]으로 수동 갱신도 가능)</span>
+      <span>💡 오늘 낮에 올린 점수와 재생횟수는 <strong>내일 0시(자정)</strong>에 총합 계산되어 공식 순위에 반영됩니다!</span>
     </div>
 
     <!-- CHART TABLE -->
@@ -1658,7 +1716,6 @@
     const MAX_SCORE_LIMIT = 500;
     const DEFAULT_NEW_SONG_SCORE = 90;
 
-    // Generate past 7 days' date labels (MM/DD) for initial sample trend
     function buildSampleHistory(ranksArray) {
       const result = [];
       const now = new Date();
@@ -1761,6 +1818,7 @@
     let songs = [];
     let currentSort = 'settled_rank';
     let filterLikedOnly = false;
+    let searchQuery = '';
     let currentPlayingId = null;
     let editingSongId = null;
     let popupWindowRef = null;
@@ -1825,6 +1883,25 @@
         .replace(/"/g, '&quot;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
+    }
+
+    function normalizeTextForCompare(str) {
+      return String(str || '').toLowerCase().replace(/\s+/g, '').trim();
+    }
+
+    // Duplicate Detection Helper (Checks YouTube ID first, then Normalized Title)
+    function findDuplicateSong(youtubeId, title) {
+      const enriched = computeEnrichedSongs();
+      if (youtubeId) {
+        const byId = enriched.find(s => s.youtubeId && s.youtubeId === youtubeId);
+        if (byId) return { song: byId, reason: '유튜브 영상 링크' };
+      }
+      const normTitle = normalizeTextForCompare(title);
+      if (normTitle.length >= 2) {
+        const byTitle = enriched.find(s => normalizeTextForCompare(s.title) === normTitle);
+        if (byTitle) return { song: byTitle, reason: '곡 제목' };
+      }
+      return null;
     }
 
     function extractYoutubeId(input) {
@@ -1937,12 +2014,6 @@
       ytPlayer.seekTo(dur * ratio, true);
     });
 
-    /**
-     * WEIGHTED FORMULA HELPER (60% Score + 10% Views + 30% Dual Play Counts)
-     * - Chart Score (60%): (score / 500) * 60 -> Max 60.0 pts
-     * - YouTube Views (10%): Log-scaled relative to max views -> Max 10.0 pts
-     * - Play Counts (30%): Weekly Plays (15% max) + Cumulative Total Plays (15% max) -> Max 30.0 pts
-     */
     function calculateLiveFormulaMetrics(songList) {
       const maxLogViews = Math.max(1, ...songList.map(s => Math.log10((Number(s.ytViews) || 0) + 1)));
       const maxWeeklyPlays = Math.max(1, ...songList.map(s => Number(s.weeklyPlays) || 0));
@@ -1953,12 +2024,9 @@
         const wkPlays = Math.max(0, Number(s.weeklyPlays) || 0);
         const totPlays = Math.max(0, Number(s.totalPlays) || 0);
 
-        // 1. Score 60%
         const liveScorePart = (clampedScore / MAX_SCORE_LIMIT) * 60;
-        // 2. Views 10%
         const logV = Math.log10((Number(s.ytViews) || 0) + 1);
         const liveViewsPart = maxLogViews > 0 ? (logV / maxLogViews) * 10 : 0;
-        // 3. Dual Plays 30% (15% Weekly + 15% Cumulative Total)
         const wkPart = wkPlays > 0 ? (wkPlays / maxWeeklyPlays) * 15 : 0;
         const totPart = totPlays > 0 ? (totPlays / maxTotalPlays) * 15 : 0;
         const livePlaysPart = wkPart + totPart;
@@ -1977,16 +2045,10 @@
       });
     }
 
-    /**
-     * MIDNIGHT (00:00) SETTLEMENT ENGINE
-     * Locks in official ranks (`settledRank`) and official scores (`settledTotal`) once per day at 00:00
-     * (or when user clicks Manual Midnight Settlement).
-     */
     function performMidnightSettlement(isInitialBoot = false, resetWeeklyNow = false) {
       const liveMetrics = calculateLiveFormulaMetrics(songs);
       const metricMap = new Map(liveMetrics.map(m => [m.id, m]));
 
-      // Sort by newly calculated liveTotal to determine new official ranks
       const sortedForRank = [...songs].sort((a, b) => {
         const ma = metricMap.get(a.id);
         const mb = metricMap.get(b.id);
@@ -2052,7 +2114,6 @@
         meta = JSON.parse(localStorage.getItem(SETTLEMENT_META_KEY));
       } catch (e) {}
 
-      // Check if any song is missing settledRank (first time boot)
       const needsInitSettlement = songs.some(s => typeof s.settledRank !== 'number' || typeof s.settledTotal !== 'number');
 
       if (!meta || needsInitSettlement) {
@@ -2061,7 +2122,6 @@
       }
 
       if (meta.lastSettledDate !== todayKey) {
-        // Midnight (00:00) has passed! Settle yesterday's accumulated scores & plays, and if new week, reset weeklyPlays after settling
         const isNewWeek = meta.lastWeekKey !== weekKey;
         performMidnightSettlement(false, isNewWeek);
         showToast(isNewWeek
@@ -2111,7 +2171,6 @@
       };
     }
 
-    // Enrich songs with both Locked Midnight Official Rank/Score AND Next 00:00 Expected Preview
     function computeEnrichedSongs() {
       const liveMetrics = calculateLiveFormulaMetrics(songs);
       const liveMap = new Map(liveMetrics.map(m => [m.id, m]));
@@ -2141,6 +2200,15 @@
       let list = computeEnrichedSongs();
       if (filterLikedOnly) {
         list = list.filter(s => s.liked);
+      }
+
+      // Apply real-time search query filter (Title or Artist)
+      const q = searchQuery.trim().toLowerCase();
+      if (q) {
+        list = list.filter(s =>
+          s.title.toLowerCase().includes(q) ||
+          s.artist.toLowerCase().includes(q)
+        );
       }
 
       if (currentSort === 'settled_rank') {
@@ -2362,7 +2430,7 @@
 
       const backupPayload = {
         app: 'MY_PICK_MUSIC_CHART',
-        version: 12,
+        version: 13,
         maxScoreLimit: MAX_SCORE_LIMIT,
         exportedAt: timestamp,
         settlementMeta,
@@ -2680,8 +2748,16 @@
         }
 
         lastFetchedVideoId = videoId;
-        statusBadge.textContent = `✅ 자동 완성: "${info.title}" - ${info.artist} (${formatKoreanNumber(info.ytViews)})`;
-        statusBadge.className = 'autofill-status';
+
+        // Immediate Live Duplicate Check Warning
+        const dup = findDuplicateSong(videoId, info.title);
+        if (dup) {
+          statusBadge.textContent = `⚠️ 중복 곡 감지 (${dup.reason} 일치): 이미 #${dup.song.currentRank}위 "${dup.song.title}" 곡이 차트에 있습니다!`;
+          statusBadge.className = 'autofill-status error';
+        } else {
+          statusBadge.textContent = `✅ 자동 완성 (신규 곡): "${info.title}" - ${info.artist} (${formatKoreanNumber(info.ytViews)})`;
+          statusBadge.className = 'autofill-status';
+        }
 
         setTimeout(() => {
           titleInput.classList.remove('auto-filled');
@@ -2834,6 +2910,7 @@
       const previewBox = document.getElementById('importPreviewBox');
       const confirmBtn = document.getElementById('confirmImportAddBtn');
       const existingIds = new Set(songs.map(s => s.youtubeId));
+      const existingNormTitles = new Set(songs.map(s => normalizeTextForCompare(s.title)));
 
       if (importedCandidateTracks.length === 0) {
         previewBox.innerHTML = `<p style="color:var(--text-secondary); text-align:center; padding:20px;">추출된 곡이 없습니다.</p>`;
@@ -2843,7 +2920,7 @@
 
       confirmBtn.disabled = false;
       previewBox.innerHTML = importedCandidateTracks.map((t, idx) => {
-        const isDup = existingIds.has(t.youtubeId);
+        const isDup = existingIds.has(t.youtubeId) || existingNormTitles.has(normalizeTextForCompare(t.title));
         return `
           <div class="playlist-track-item" style="${isDup ? 'opacity:0.6; background:#f1f5f9;' : ''}">
             <label style="display:flex; align-items:center; gap:6px; font-weight:700; cursor:pointer;">
@@ -2882,6 +2959,20 @@
       const displayList = getSortedSongs();
       const tbody = document.getElementById('chartTableBody');
       tbody.innerHTML = '';
+
+      if (displayList.length === 0) {
+        const emptyMsg = searchQuery.trim()
+          ? `🔍 "${escapeHtmlAttr(searchQuery.trim())}"에 해당하는 곡이 리스트에 없습니다.`
+          : '차트에 표시할 곡이 없습니다.';
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="10" style="padding: 36px 16px; color: var(--text-secondary); font-weight: 700; font-size: 0.95rem;">
+              ${emptyMsg}
+            </td>
+          </tr>
+        `;
+        return;
+      }
 
       displayList.forEach((song) => {
         const rank = song.currentRank;
@@ -3003,6 +3094,24 @@
         tbody.appendChild(tr);
       });
     }
+
+    // Search Input Listeners
+    const chartSearchInput = document.getElementById('chartSearchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+
+    chartSearchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      clearSearchBtn.style.display = searchQuery ? 'block' : 'none';
+      renderChart();
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+      searchQuery = '';
+      chartSearchInput.value = '';
+      clearSearchBtn.style.display = 'none';
+      renderChart();
+      chartSearchInput.focus();
+    });
 
     // Manual Midnight Settlement & Weekly Play Reset Buttons
     document.getElementById('forceMidnightSettleBtn').addEventListener('click', () => {
@@ -3310,7 +3419,7 @@
       fetchYoutubeMetadata(val, true);
     });
 
-    // Add New Song Form (Starts at Default 90 Points, Settled at Midnight)
+    // Add New Song Form (Starts at Default 90 Points + Duplicate Check)
     document.getElementById('addSongForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const urlInput = document.getElementById('inputUrl').value.trim();
@@ -3345,6 +3454,27 @@
       }
 
       const youtubeId = extractYoutubeId(urlInput);
+
+      // Duplicate Check before adding
+      const duplicate = findDuplicateSong(youtubeId, title);
+      if (duplicate) {
+        const dupSong = duplicate.song;
+        const proceed = confirm(
+          `⚠️ 이미 차트에 등록된 곡입니다! (${duplicate.reason} 일치)\n\n` +
+          `• 기존 곡: #${dupSong.currentRank}위 "${dupSong.title} - ${dupSong.artist}"\n\n` +
+          `그래도 중복으로 추가하시겠습니까?\n` +
+          `([취소]를 누르면 기존 곡을 검색창에 표시하고 바로 재생합니다.)`
+        );
+        if (!proceed) {
+          searchQuery = dupSong.title;
+          chartSearchInput.value = dupSong.title;
+          clearSearchBtn.style.display = 'block';
+          playSong(dupSong.id, true, false);
+          showToast(`🔍 이미 등록된 #${dupSong.currentRank}위 '${dupSong.title}' 곡으로 이동했습니다.`);
+          return;
+        }
+      }
+
       const finalUrl = youtubeId
         ? `https://www.youtube.com/watch?v=${youtubeId}`
         : (urlInput.startsWith('http') ? urlInput : `https://www.youtube.com/results?search_query=${encodeURIComponent(artist + ' ' + title)}`);
@@ -3551,12 +3681,15 @@
     document.getElementById('filterLikedBtn').addEventListener('click', (e) => {
       filterLikedOnly = !filterLikedOnly;
       e.target.classList.toggle('active', filterLikedOnly);
-      e.target.textContent = `♥ 좋아요만 보기: ${filterLikedOnly ? 'ON' : 'OFF'}`;
+      e.target.textContent = `♥ 좋아요만: ${filterLikedOnly ? 'ON' : 'OFF'}`;
       renderChart();
     });
 
     document.getElementById('resetSampleBtn').addEventListener('click', () => {
       editingSongId = null;
+      searchQuery = '';
+      chartSearchInput.value = '';
+      clearSearchBtn.style.display = 'none';
       localStorage.removeItem(SETTLEMENT_META_KEY);
       songs = DEFAULT_SONGS.map((s, idx) => normalizeSongRecord(s, idx));
       performMidnightSettlement(true, false);
